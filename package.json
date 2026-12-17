@@ -1,0 +1,40 @@
+{
+  "name": "supabase-rls-auditor",
+  "version": "1.0.0",
+  "description": "Zero-config static security auditor for Supabase RLS policies, SQL migrations, webhooks, and client exposures.",
+  "type": "module",
+  "bin": {
+    "supabase-rls-auditor": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
+  },
+  "keywords": [
+    "supabase",
+    "rls",
+    "row-level-security",
+    "appsec",
+    "security",
+    "auditor",
+    "sarif",
+    "postgres"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}
