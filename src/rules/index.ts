@@ -6,6 +6,9 @@ import { clientExposedServiceRoleRule } from './client-exposed-service-role.js';
 import { unsignedWebhookEndpointRule } from './unsigned-webhook-endpoint.js';
 import { unindexedForeignKeyRule } from './unindexed-foreign-key.js';
 import { publicStorageBucketWriteRule } from './public-storage-bucket-write.js';
+import { viewMissingSecurityInvokerRule } from './view-missing-security-invoker.js';
+import { securityDefinerHardeningRule } from './security-definer-hardening.js';
+import { postgrestDefaultPrivilegesRule } from './postgrest-default-privileges.js';
 
 export const ALL_RULES: RuleDefinition[] = [
   missingRlsEnableRule,
@@ -14,5 +17,8 @@ export const ALL_RULES: RuleDefinition[] = [
   clientExposedServiceRoleRule,
   unsignedWebhookEndpointRule,
   unindexedForeignKeyRule,
-  publicStorageBucketWriteRule
+  publicStorageBucketWriteRule,
+  viewMissingSecurityInvokerRule,
+  securityDefinerHardeningRule,
+  postgrestDefaultPrivilegesRule
 ];

@@ -22,7 +22,8 @@ const SCANNABLE_EXTENSIONS = new Set([
   '.jsx',
   '.mjs',
   '.cjs',
-  '.env'
+  '.env',
+  '.toml'
 ]);
 
 function collectFiles(rootDir: string, currentDir: string, results: ProjectFile[]): void {

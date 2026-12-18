@@ -2,13 +2,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatJson, formatSarif, formatTable, scanDirectory, shouldFail } from '../src/index.js';
+import {
+  formatJson,
+  formatSarif,
+  formatTable,
+  runConcurrentTenantIsolationProbe,
+  scanDirectory,
+  shouldFail
+} from '../src/index.js';
 
 const VULNERABLE_DIR = path.resolve('tests/fixtures/vulnerable');
 const SAFE_DIR = path.resolve('tests/fixtures/safe');
 
 describe('supabase-rls-auditor rules', () => {
-  it('detects all 7 rule categories in vulnerable fixtures', () => {
+  it('detects all 10 rule categories in vulnerable fixtures', () => {
     const report = scanDirectory(VULNERABLE_DIR);
     const ruleIds = new Set(report.findings.map((f) => f.ruleId));
 
@@ -19,7 +26,10 @@ describe('supabase-rls-auditor rules', () => {
     expect(ruleIds.has('unsigned-webhook-endpoint')).toBe(true);
     expect(ruleIds.has('unindexed-foreign-key')).toBe(true);
     expect(ruleIds.has('public-storage-bucket-write')).toBe(true);
-    expect(report.summary.total).toBeGreaterThanOrEqual(7);
+    expect(ruleIds.has('view-missing-security-invoker')).toBe(true);
+    expect(ruleIds.has('security-definer-hardening')).toBe(true);
+    expect(ruleIds.has('postgrest-default-privileges')).toBe(true);
+    expect(report.summary.total).toBeGreaterThanOrEqual(10);
   });
 
   it('reports zero findings on safe fixtures', () => {
@@ -73,8 +83,42 @@ describe('output formatters and fail-on thresholds', () => {
 
     const sarifOut = JSON.parse(formatSarif(report));
     expect(sarifOut.version).toBe('2.1.0');
-    expect(sarifOut.runs[0].tool.driver.rules).toHaveLength(7);
+    expect(sarifOut.runs[0].tool.driver.rules).toHaveLength(10);
     expect(sarifOut.runs[0].results.length).toBe(report.summary.total);
+  });
+
+  it('detects pooled-connection cross-tenant leaks in concurrent runtime probe', async () => {
+    const isolated = await runConcurrentTenantIsolationProbe(
+      { tenantId: 't-a', fetchRows: async () => [{ tenant_id: 't-a' }], extractTenantId: (r) => r.tenant_id },
+      { tenantId: 't-b', fetchRows: async () => [{ tenant_id: 't-b' }], extractTenantId: (r) => r.tenant_id },
+      5
+    );
+    expect(isolated.passed).toBe(true);
+    expect(isolated.violations).toHaveLength(0);
+
+    let sharedPoolState = 't-a';
+    const leaky = await runConcurrentTenantIsolationProbe(
+      {
+        tenantId: 't-a',
+        fetchRows: async () => {
+          sharedPoolState = 't-a';
+          await new Promise((r) => setTimeout(r, 5));
+          return [{ tenant_id: sharedPoolState }];
+        },
+        extractTenantId: (r) => r.tenant_id
+      },
+      {
+        tenantId: 't-b',
+        fetchRows: async () => {
+          sharedPoolState = 't-b';
+          return [{ tenant_id: sharedPoolState }];
+        },
+        extractTenantId: (r) => r.tenant_id
+      },
+      3
+    );
+    expect(leaky.passed).toBe(false);
+    expect(leaky.violations.length).toBeGreaterThan(0);
   });
 
   it('evaluates --fail-on severity thresholds accurately', () => {

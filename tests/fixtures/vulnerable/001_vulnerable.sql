@@ -31,3 +31,19 @@ CREATE POLICY anon_upload_avatars ON storage.objects
   FOR INSERT
   TO anon
   WITH CHECK (bucket_id = 'avatars');
+
+-- 8. View without security_invoker = true (PG15+)
+CREATE VIEW public.project_summaries AS
+  SELECT id, tenant_id FROM public.projects;
+
+-- 9. Unhardened SECURITY DEFINER RPC
+CREATE OR REPLACE FUNCTION public.get_project_metrics(p_limit int)
+RETURNS TABLE(id uuid)
+LANGUAGE sql
+SECURITY DEFINER
+AS $$
+  SELECT id FROM public.projects LIMIT p_limit;
+$$;
+
+-- 10. Broad default privileges exposing future tables/views to anon
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO anon;

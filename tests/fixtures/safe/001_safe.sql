@@ -28,3 +28,17 @@ CREATE POLICY auth_upload_docs ON storage.objects
   FOR INSERT
   TO authenticated
   WITH CHECK (bucket_id = 'private-docs' AND auth.uid()::text = (storage.foldername(name))[1]);
+
+CREATE OR REPLACE VIEW public.safe_memberships_view
+WITH (security_invoker = true) AS
+  SELECT id, organization_id FROM public.memberships;
+
+CREATE OR REPLACE FUNCTION public.get_my_memberships()
+RETURNS TABLE(id uuid)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT id FROM public.memberships WHERE user_id = auth.uid();
+$$;
+REVOKE ALL ON FUNCTION public.get_my_memberships() FROM PUBLIC;
