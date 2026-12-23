@@ -7,7 +7,7 @@ Zero-config static AppSec auditor for Supabase SQL migrations, Row Level Securit
 ```mermaid
 flowchart LR
   CLI["CLI / npx supabase-rls-auditor"] --> Scanner["File Scanner (.sql, .ts, .tsx, .env, .toml)"]
-  Scanner --> Rules["Pluggable Rule Engine (10 Rules)"]
+  Scanner --> Rules["Pluggable Rule Engine (13 Rules)"]
   Rules --> Table["Table Formatter"]
   Rules --> JSON["JSON Formatter"]
   Rules --> SARIF["SARIF 2.1.0 Formatter"]
@@ -39,6 +39,9 @@ npx supabase-rls-auditor ./path/to/project
 | `view-missing-security-invoker` | High | Detects PostgreSQL 15+ views omitting `WITH (security_invoker = true)` |
 | `security-definer-hardening` | High | Flags `SECURITY DEFINER` functions missing `SET search_path`, `REVOKE ... FROM PUBLIC`, or tenant predicate |
 | `postgrest-default-privileges` | Medium | Flags broad `GRANT`/`ALTER DEFAULT PRIVILEGES` to `anon`/`PUBLIC` or extra schemas in `supabase/config.toml` |
+| `overbroad-42501-grant` | High | Flags `GRANT ALL` / `TRUNCATE` (which bypasses RLS) or `anon` grants on tables without RLS enabled |
+| `nextjs-middleware-only-auth` | High | Flags Next.js API Route Handlers and Server Actions querying Supabase without in-handler auth verification |
+| `pooled-connection-set-leak` | High | Flags session-scoped `SET` or `set_config(..., false)` calls that leak tenant state across pooled connections |
 
 ## Runtime Layer: Pooled-Connection Isolation Probe
 

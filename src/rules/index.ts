@@ -9,6 +9,9 @@ import { publicStorageBucketWriteRule } from './public-storage-bucket-write.js';
 import { viewMissingSecurityInvokerRule } from './view-missing-security-invoker.js';
 import { securityDefinerHardeningRule } from './security-definer-hardening.js';
 import { postgrestDefaultPrivilegesRule } from './postgrest-default-privileges.js';
+import { overbroad42501GrantRule } from './overbroad-42501-grant.js';
+import { nextjsMiddlewareOnlyAuthRule } from './nextjs-middleware-only-auth.js';
+import { pooledConnectionSetLeakRule } from './pooled-connection-set-leak.js';
 
 export const ALL_RULES: RuleDefinition[] = [
   missingRlsEnableRule,
@@ -20,5 +23,8 @@ export const ALL_RULES: RuleDefinition[] = [
   publicStorageBucketWriteRule,
   viewMissingSecurityInvokerRule,
   securityDefinerHardeningRule,
-  postgrestDefaultPrivilegesRule
+  postgrestDefaultPrivilegesRule,
+  overbroad42501GrantRule,
+  nextjsMiddlewareOnlyAuthRule,
+  pooledConnectionSetLeakRule
 ];

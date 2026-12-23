@@ -83,7 +83,7 @@ describe('output formatters and fail-on thresholds', () => {
 
     const sarifOut = JSON.parse(formatSarif(report));
     expect(sarifOut.version).toBe('2.1.0');
-    expect(sarifOut.runs[0].tool.driver.rules).toHaveLength(10);
+    expect(sarifOut.runs[0].tool.driver.rules).toHaveLength(13);
     expect(sarifOut.runs[0].results.length).toBe(report.summary.total);
   });
 
@@ -137,5 +137,60 @@ describe('output formatters and fail-on thresholds', () => {
     expect(shouldFail(lowOnly, 'high')).toBe(false);
     expect(shouldFail(lowOnly, 'medium')).toBe(false);
     expect(shouldFail(lowOnly, 'low')).toBe(true);
+  });
+
+  it('detects overbroad-42501-grant, nextjs-middleware-only-auth, and pooled-connection-set-leak', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rls-new-rules-'));
+    try {
+      fs.writeFileSync(
+        path.join(tmpDir, '002_grants.sql'),
+        `CREATE TABLE public.enquiries (id uuid PRIMARY KEY);
+GRANT ALL ON TABLE public.enquiries TO anon;
+SET app.current_tenant = 'tenant-a';
+SELECT set_config('request.jwt.claims', '{"sub":"u1"}', false);
+`
+      );
+      fs.mkdirSync(path.join(tmpDir, 'app', 'api', 'orders'), { recursive: true });
+      fs.writeFileSync(path.join(tmpDir, 'middleware.ts'), 'export function middleware() {}');
+      fs.writeFileSync(
+        path.join(tmpDir, 'app', 'api', 'orders', 'route.ts'),
+        `export async function GET() { return supabase.from('orders').select('*'); }\n`
+      );
+
+      const report = scanDirectory(tmpDir);
+      const ids = new Set(report.findings.map((f) => f.ruleId));
+      expect(ids.has('overbroad-42501-grant')).toBe(true);
+      expect(ids.has('nextjs-middleware-only-auth')).toBe(true);
+      expect(ids.has('pooled-connection-set-leak')).toBe(true);
+
+      // Safe equivalents should not trigger the 3 new rules
+      const safeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rls-new-safe-'));
+      try {
+        fs.writeFileSync(
+          path.join(safeDir, '002_safe.sql'),
+          `CREATE TABLE public.enquiries (id uuid PRIMARY KEY);
+ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.enquiries FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON TABLE public.enquiries TO authenticated;
+SET LOCAL app.current_tenant = 'tenant-a';
+SELECT set_config('request.jwt.claims', '{"sub":"u1"}', true);
+`
+        );
+        fs.mkdirSync(path.join(safeDir, 'app', 'api', 'orders'), { recursive: true });
+        fs.writeFileSync(
+          path.join(safeDir, 'app', 'api', 'orders', 'route.ts'),
+          `export async function GET() { const { data: auth } = await supabase.auth.getUser(); if (!auth.user) return null; return supabase.from('orders').select('*'); }\n`
+        );
+        const safeReport = scanDirectory(safeDir);
+        const safeIds = new Set(safeReport.findings.map((f) => f.ruleId));
+        expect(safeIds.has('overbroad-42501-grant')).toBe(false);
+        expect(safeIds.has('nextjs-middleware-only-auth')).toBe(false);
+        expect(safeIds.has('pooled-connection-set-leak')).toBe(false);
+      } finally {
+        fs.rmSync(safeDir, { recursive: true, force: true });
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
