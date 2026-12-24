@@ -34,10 +34,6 @@ export const nextjsMiddlewareOnlyAuthRule: RuleDefinition = {
         continue;
       }
 
-      if (!hasMiddleware && !isServerAction && !isApiRoute) {
-        continue;
-      }
-
       const queryMatch = DATA_QUERY_REGEX.exec(file.content);
       if (!queryMatch) {
         continue;
@@ -51,8 +47,9 @@ export const nextjsMiddlewareOnlyAuthRule: RuleDefinition = {
           severity: this.severity,
           file: file.relativePath,
           line,
-          message:
-            'Supabase query in Next.js Route Handler or Server Action lacks in-handler authentication verification (relying on middleware alone risks bypasses like CVE-2025-29927).',
+          message: hasMiddleware
+            ? 'Supabase query in Next.js Route Handler or Server Action lacks in-handler authentication verification while middleware.ts is present (relying on middleware alone risks bypasses like CVE-2025-29927).'
+            : 'Supabase query in Next.js Route Handler or Server Action lacks in-handler authentication verification at the data-access boundary.',
           recommendation:
             'Call `await supabase.auth.getUser()` (or verify a signed session token) inside the handler/Server Action before querying or mutating data.',
           snippet: getLineSnippet(file.content, line)

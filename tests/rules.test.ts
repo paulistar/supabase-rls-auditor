@@ -162,6 +162,14 @@ SELECT set_config('request.jwt.claims', '{"sub":"u1"}', false);
       expect(ids.has('overbroad-42501-grant')).toBe(true);
       expect(ids.has('nextjs-middleware-only-auth')).toBe(true);
       expect(ids.has('pooled-connection-set-leak')).toBe(true);
+      const mwFinding = report.findings.find((f) => f.ruleId === 'nextjs-middleware-only-auth');
+      expect(mwFinding?.message).toContain('middleware.ts is present');
+
+      // Handler without middleware.ts still flags missing in-handler auth
+      fs.rmSync(path.join(tmpDir, 'middleware.ts'));
+      const noMwReport = scanDirectory(tmpDir);
+      const noMwFinding = noMwReport.findings.find((f) => f.ruleId === 'nextjs-middleware-only-auth');
+      expect(noMwFinding?.message).toContain('data-access boundary');
 
       // Safe equivalents should not trigger the 3 new rules
       const safeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rls-new-safe-'));
