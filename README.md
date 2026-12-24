@@ -66,10 +66,6 @@ npm run build
 node dist/cli.js tests/fixtures --format table
 ```
 
-## Acknowledgments
-
-Special thanks to [Thushara Sanjeewa](https://www.linkedin.com/in/thusharadev/) for suggesting rules 8 through 10 (`view-missing-security-invoker`, `security-definer-hardening`, `postgrest-default-privileges`) and the concurrent runtime probe for pooled-connection session-state leaks based on real-world production audits.
-
 ## License
 
 MIT
