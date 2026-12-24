@@ -10,7 +10,7 @@ export const missingRlsEnableRule: RuleDefinition = {
     const sqlFiles = ctx.files.filter((f) => f.ext === '.sql');
     const enabledTables = new Set<string>();
 
-    const enableRegex = /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?([a-zA-Z0-9_."`]+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/gi;
+    const enableRegex = /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([a-zA-Z0-9_."`]+)\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/gi;
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);
       let match: RegExpExecArray | null;
@@ -20,7 +20,7 @@ export const missingRlsEnableRule: RuleDefinition = {
     }
 
     const findings: Finding[] = [];
-    const createTableRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`]+)/gi;
+    const createTableRegex = /CREATE\s+(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-zA-Z0-9_."`]+)/gi;
 
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);

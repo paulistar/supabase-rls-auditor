@@ -11,7 +11,8 @@ export const permissiveUsingTrueRule: RuleDefinition = {
     const findings: Finding[] = [];
 
     const policyRegex = /CREATE\s+POLICY\s+(?:"([^"]+)"|`([^`]+)`|([^\s]+))\s+ON\s+([a-zA-Z0-9_."`]+)([\s\S]*?);/gi;
-    const permissiveClauseRegex = /(?:USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i;
+    const permissiveClauseRegex =
+      /(?:USING|WITH\s+CHECK)\s*\((?:\s*\(*\s*(?:true|1\s*=\s*1)\s*\)*\s*|[\s\S]*?\bOR\s+\(*\s*(?:true|1\s*=\s*1)\b[\s\S]*?|\s*\(*\s*(?:true|1\s*=\s*1)\s*\)*\s+OR\b[\s\S]*?)\)/i;
 
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);

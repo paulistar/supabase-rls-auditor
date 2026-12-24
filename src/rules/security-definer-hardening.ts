@@ -1,5 +1,56 @@
 import { Finding, RuleContext, RuleDefinition } from '../types.js';
-import { getLineNumber, getLineSnippet, normalizeTableName, stripSqlComments } from '../utils/sql.js';
+import {
+  getLineNumber,
+  getLineSnippet,
+  normalizeTableName,
+  splitSqlStatements,
+  stripSqlComments
+} from '../utils/sql.js';
+
+function skipBalancedParens(text: string, openParenIdx: number): number {
+  let depth = 0;
+  let i = openParenIdx;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "'") {
+      i++;
+      while (i < text.length) {
+        if (text[i] === "'") {
+          if (text[i + 1] === "'") {
+            i += 2;
+            continue;
+          }
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      i++;
+      while (i < text.length) {
+        if (text[i] === '"') {
+          if (text[i + 1] === '"') {
+            i += 2;
+            continue;
+          }
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
 
 export const securityDefinerHardeningRule: RuleDefinition = {
   id: 'security-definer-hardening',
@@ -12,36 +63,53 @@ export const securityDefinerHardeningRule: RuleDefinition = {
     const findings: Finding[] = [];
 
     const revokedFuncs = new Set<string>();
-    const revokeRegex =
-      /REVOKE\s+(?:ALL|EXECUTE)\s+ON\s+FUNCTION\s+([a-zA-Z0-9_."`]+)\s*(?:\([^)]*\))?\s+FROM\s+(?:PUBLIC|anon)/gi;
+    const revokePrefixRegex =
+      /^REVOKE\s+(?:ALL(?:\s+PRIVILEGES)?|EXECUTE)\s+ON\s+FUNCTION\s+([a-zA-Z0-9_."`]+)\s*/i;
 
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);
-      let rMatch: RegExpExecArray | null;
-      while ((rMatch = revokeRegex.exec(clean)) !== null) {
-        revokedFuncs.add(normalizeTableName(rMatch[1]));
+      for (const stmt of splitSqlStatements(clean)) {
+        const rMatch = revokePrefixRegex.exec(stmt.text);
+        if (!rMatch) continue;
+
+        let restIdx = rMatch[0].length;
+        if (stmt.text[restIdx] === '(') {
+          const closeIdx = skipBalancedParens(stmt.text, restIdx);
+          if (closeIdx === -1) continue;
+          restIdx = closeIdx + 1;
+        }
+        const tail = stmt.text.slice(restIdx);
+        if (/^\s*FROM\s+[\s\S]*\bPUBLIC\b/i.test(tail)) {
+          revokedFuncs.add(normalizeTableName(rMatch[1]));
+        }
       }
     }
 
-    const fnStartRegex =
-      /CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([a-zA-Z0-9_."`]+)\s*\([^)]*\)[\s\S]*?(?=(?:\nCREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|TABLE|VIEW|POLICY|TRIGGER)\b|$))/gi;
+    const fnPrefixRegex = /^CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([a-zA-Z0-9_."`]+)\s*\(/i;
 
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);
-      let match: RegExpExecArray | null;
-      while ((match = fnStartRegex.exec(clean)) !== null) {
-        const block = match[0];
-        if (!/SECURITY\s+DEFINER/i.test(block)) {
+      for (const stmt of splitSqlStatements(clean)) {
+        const fnMatch = fnPrefixRegex.exec(stmt.text);
+        if (!fnMatch) continue;
+
+        const openParenIdx = stmt.text.indexOf('(', fnMatch[1].length);
+        if (openParenIdx === -1) continue;
+        const closeParenIdx = skipBalancedParens(stmt.text, openParenIdx);
+        if (closeParenIdx === -1) continue;
+
+        const block = stmt.text;
+        if (!/\bSECURITY\s+DEFINER\b/i.test(block)) {
           continue;
         }
 
-        const fnName = match[1];
+        const fnName = fnMatch[1];
         const normalized = normalizeTableName(fnName);
-        const line = getLineNumber(file.content, match.index);
+        const line = getLineNumber(file.content, stmt.offset);
         const snippet = getLineSnippet(file.content, line);
 
         const missing: string[] = [];
-        if (!/SET\s+search_path\s*=/i.test(block)) {
+        if (!/\bSET\s+search_path\s*=/i.test(block)) {
           missing.push('SET search_path = public, pg_temp');
         }
         if (!revokedFuncs.has(normalized)) {

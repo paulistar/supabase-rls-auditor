@@ -1,5 +1,5 @@
 import { ALL_RULES } from '../rules/index.js';
-import { AuditReport, Severity } from '../types.js';
+import { AuditReport, RuleDefinition, Severity } from '../types.js';
 
 function toSarifLevel(severity: Severity): 'error' | 'warning' | 'note' {
   if (severity === 'high') return 'error';
@@ -7,7 +7,15 @@ function toSarifLevel(severity: Severity): 'error' | 'warning' | 'note' {
   return 'note';
 }
 
-export function formatSarif(report: AuditReport): string {
+function encodeSarifUri(filePath: string): string {
+  return filePath
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+export function formatSarif(report: AuditReport, rules: RuleDefinition[] = ALL_RULES): string {
   const sarif = {
     $schema: 'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json',
     version: '2.1.0',
@@ -18,7 +26,7 @@ export function formatSarif(report: AuditReport): string {
             name: 'supabase-rls-auditor',
             version: '1.0.0',
             informationUri: 'https://github.com/paulistar/supabase-rls-auditor',
-            rules: ALL_RULES.map((r) => ({
+            rules: rules.map((r) => ({
               id: r.id,
               name: r.title,
               shortDescription: { text: r.title },
@@ -36,7 +44,10 @@ export function formatSarif(report: AuditReport): string {
           locations: [
             {
               physicalLocation: {
-                artifactLocation: { uri: f.file },
+                artifactLocation: {
+                  uri: encodeSarifUri(f.file),
+                  uriBaseId: '%SRCROOT%'
+                },
                 region: { startLine: f.line }
               }
             }

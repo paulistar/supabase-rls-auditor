@@ -1,9 +1,10 @@
 import { Finding, RuleContext, RuleDefinition } from '../types.js';
 import { getLineNumber, getLineSnippet } from '../utils/sql.js';
 
-const DATA_QUERY_REGEX = /\.(?:from|rpc)\s*\(/;
+const DATA_QUERY_REGEX = /(?<!\b(?:Array|Buffer|Uint8Array|Int8Array|Uint16Array|Uint32Array|Float64Array|Object))\.(?:from|rpc)\s*\(/;
+const SUPABASE_REF_REGEX = /(?:\bsupabase\b|createServerClient|createRouteHandlerClient|createClient)/i;
 const AUTH_CHECK_REGEX =
-  /\b(?:auth\.getUser|auth\.getSession|getServerSession|currentUser|verifyToken|verifyHmac|verifyWebhook|timingSafeEqual)\b/;
+  /\b(?:auth\.getUser|getServerSession|currentUser|verifyToken|verifyHmac|verifyWebhook|timingSafeEqual)\b/;
 
 export const nextjsMiddlewareOnlyAuthRule: RuleDefinition = {
   id: 'nextjs-middleware-only-auth',
@@ -23,7 +24,7 @@ export const nextjsMiddlewareOnlyAuthRule: RuleDefinition = {
       }
 
       const normalizedPath = file.relativePath.replace(/\\/g, '/');
-      if (normalizedPath.includes('/webhooks/')) {
+      if (/(?:^|\/)api\/webhooks?(?:\/|$)/i.test(normalizedPath)) {
         continue;
       }
 
@@ -31,6 +32,10 @@ export const nextjsMiddlewareOnlyAuthRule: RuleDefinition = {
       const isServerAction = /^\s*['"]use server['"]\s*;?/m.test(file.content);
 
       if (!isApiRoute && !isServerAction) {
+        continue;
+      }
+
+      if (!SUPABASE_REF_REGEX.test(file.content)) {
         continue;
       }
 

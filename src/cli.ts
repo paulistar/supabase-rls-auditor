@@ -6,14 +6,14 @@ import { scanDirectory, shouldFail } from './scanner.js';
 import { OutputFormat, Severity } from './types.js';
 
 interface CliOptions {
-  targetDir: string;
+  targetDirs: string[];
   format: OutputFormat;
   failOn: Severity;
   help: boolean;
 }
 
 function parseArgs(argv: string[]): CliOptions {
-  let targetDir = '.';
+  const targetDirs: string[] = [];
   let format: OutputFormat = 'table';
   let failOn: Severity = 'high';
   let help = false;
@@ -22,28 +22,41 @@ function parseArgs(argv: string[]): CliOptions {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
       help = true;
-    } else if (arg === '--format' && argv[i + 1]) {
-      const val = argv[++i];
+    } else if (arg === '--format') {
+      const val = argv[i + 1];
+      if (!val || val.startsWith('-')) {
+        throw new Error('Missing value for --format. Expected table, json, or sarif.');
+      }
+      i++;
       if (val === 'table' || val === 'json' || val === 'sarif') {
         format = val;
       } else {
         throw new Error(`Invalid --format "${val}". Expected table, json, or sarif.`);
       }
-    } else if (arg === '--fail-on' && argv[i + 1]) {
-      const val = argv[++i];
+    } else if (arg === '--fail-on') {
+      const val = argv[i + 1];
+      if (!val || val.startsWith('-')) {
+        throw new Error('Missing value for --fail-on. Expected high, medium, or low.');
+      }
+      i++;
       if (val === 'high' || val === 'medium' || val === 'low') {
         failOn = val;
       } else {
         throw new Error(`Invalid --fail-on "${val}". Expected high, medium, or low.`);
       }
     } else if (!arg.startsWith('-')) {
-      targetDir = arg;
+      targetDirs.push(arg);
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
   }
 
-  return { targetDir, format, failOn, help };
+  return {
+    targetDirs: targetDirs.length > 0 ? targetDirs : ['.'],
+    format,
+    failOn,
+    help
+  };
 }
 
 function printHelp(): void {
@@ -51,7 +64,7 @@ function printHelp(): void {
     'supabase-rls-auditor - Static AppSec auditor for Supabase projects',
     '',
     'Usage:',
-    '  supabase-rls-auditor [dir] [--format table|json|sarif] [--fail-on high|medium|low]',
+    '  supabase-rls-auditor [dir...] [--format table|json|sarif] [--fail-on high|medium|low]',
     '',
     'Options:',
     '  --format   Output format: table (default), json, or sarif',
@@ -68,7 +81,7 @@ function main(): void {
       process.exit(0);
     }
 
-    const report = scanDirectory(opts.targetDir);
+    const report = scanDirectory(opts.targetDirs);
 
     if (opts.format === 'json') {
       console.log(formatJson(report));

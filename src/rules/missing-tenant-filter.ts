@@ -12,8 +12,9 @@ export const missingTenantFilterRule: RuleDefinition = {
 
     const policyRegex = /CREATE\s+POLICY\s+(?:"([^"]+)"|`([^`]+)`|([^\s]+))\s+ON\s+([a-zA-Z0-9_."`]+)([\s\S]*?);/gi;
     const isolationPattern = /\b(?:auth\.uid\b\s*\(|tenant_id\b|organization_id\b|org_id\b)/i;
-    const denyAllPattern = /(?:USING|WITH\s+CHECK)\s*\(\s*false\s*\)/i;
-    const permissiveTruePattern = /(?:USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i;
+    const denyAllPattern = /(?:USING|WITH\s+CHECK)\s*\(\s*\(*\s*false\s*\)*\s*\)/i;
+    const permissiveTruePattern =
+      /(?:USING|WITH\s+CHECK)\s*\((?:\s*\(*\s*(?:true|1\s*=\s*1)\s*\)*\s*|[\s\S]*?\bOR\s+\(*\s*(?:true|1\s*=\s*1)\b[\s\S]*?|\s*\(*\s*(?:true|1\s*=\s*1)\s*\)*\s+OR\b[\s\S]*?)\)/i;
 
     for (const file of sqlFiles) {
       const clean = stripSqlComments(file.content);
